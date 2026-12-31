@@ -1,0 +1,15 @@
+{
+  "name": "all-updates-logo-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test test/studio.test.js",
+    "check": "node --check server.js && node --check lib/media.js && node --check lib/png.js && node --check lib/archive.js && node --check public/studio.js"
+  }
+}
