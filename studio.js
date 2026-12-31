@@ -15,6 +15,7 @@ const videoTypes=/\.(mp4|m4v|mov|webm|mkv|avi)$/i;
 const imageTypes=/\.(png|jpe?g|gif|webp)$/i;
 let preset=defaults(),logo,changed=true,noticeTimer,aspect=reels,localVideo,loading=false;
 let mode='video',compact=false,busy=false,serverJobs=[],clockDelta=0,previewRatio=null;
+let metadataOnly=false,stripMetadata=false;
 let maxVideo=512*1048576,maxLogo=100*1048576,remote,requestId=0;
 const batch={video:[],compress:[]};
 const film=$('film'),surface=$('surface'),ctx=surface.getContext('2d',{willReadFrequently:true});
@@ -449,7 +450,7 @@ function selectMode(kind){
  }
  $('editor').hidden=!video;$('compressPanel').hidden=video;
  $('headline').innerHTML=video?'Logo <em>Studio</em>':'Compress <em>logo</em>';
- $('strap').textContent=video?'Save your logo once. Watermark up to 20 videos at a time.':'Reduce file size while keeping your logo’s dimensions and sound.';
+ $('strap').textContent=video?'Save your logo once. Watermark up to 20 videos at a time.':'Compress your logos, remove personal metadata, or do both.';
  $('batchTitle').textContent=video?'Upload videos':'Upload logos';
  $('dropLabel').textContent=video?'Drop your videos here':'Drop your logos here';
  $('browse').querySelector('span').textContent=video?'Choose videos':'Choose logos';
@@ -457,6 +458,7 @@ function selectMode(kind){
  setIcon('typeIcon',video?'Clapperboard':'Images');
  $('exportControls').hidden=!video;
  $('autoRow').querySelector('label').hidden=!video;
+ $('cleanVideoNote').hidden=!video;
  updateLimits();renderList();renderResults();
 }
 function updateLimits(){
@@ -464,7 +466,57 @@ function updateLimits(){
 }
 $('watermark').onclick=()=>selectMode('video');
 $('compress').onclick=()=>selectMode('compress');
-for(const id of ['lossless','compact'])$(id).onclick=()=>{compact=id==='compact';pressed($('lossless'),!compact);pressed($('compact'),compact)};
+// Build these controls here so existing installations can keep their HTML and CSS.
+const panel=$('compressPanel');
+panel.querySelector('h2').innerHTML=icon('Shrink')+'Logo options';
+panel.querySelector('.choices').insertAdjacentHTML('beforeend',
+ '<button type="button" id="metadataOnly" aria-pressed="false">'+icon('Eraser')+
+ '<span><strong>Metadata only</strong><small>Remove personal tags without re-encoding the image, video or audio.</small></span></button>');
+$('lossless').querySelector('small').textContent='Keep original quality and sound. File size may stay the same.';
+$('compact').querySelector('small').textContent='Re-encode for a smaller file. Quality, format and tags may change.';
+panel.insertAdjacentHTML('beforeend',
+ '<div class="metaSetting"><div><label for="stripMetadata">Remove metadata</label>'+
+ '<small id="metaHint">Remove common tags such as author, location, capture date and comments.</small></div>'+
+ '<button type="button" id="stripMetadata" class="toggle" role="switch" aria-checked="false" aria-describedby="metaHint"></button></div>');
+$('autoRow').insertAdjacentHTML('afterend','<div id="cleanVideoNote">'+icon('ShieldCheck')+
+ '<span>Personal metadata is removed automatically from watermarked videos.</span></div>');
+design.textContent+=`
+ #compressPanel .choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ #compressPanel .choices button{padding:19px 17px;gap:12px}
+ #compressPanel .choices strong,.metaSetting label{font-size:16px;font-weight:700}
+ #compressPanel .choices small,.metaSetting small{display:block;font-size:14px;font-weight:400;line-height:1.45;color:var(--muted);margin-top:5px}
+ #compressPanel .choices svg,#cleanVideoNote svg,.metaSetting .toggle{flex-shrink:0}
+ .metaSetting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 3px 0}
+ .metaSetting label{cursor:pointer}
+ .metaSetting .toggle:disabled{opacity:1;cursor:default}
+ #cleanVideoNote:not([hidden]){display:flex;align-items:center;gap:8px;margin-top:11px;font-size:13px;color:var(--muted)}
+ #cleanVideoNote svg{height:16px;width:16px;color:var(--violet)}
+ @media(max-width:840px){
+  #compressPanel .choices{grid-template-columns:1fr;gap:9px}
+  #compressPanel .choices button{padding:14px}
+  .metaSetting small,#compressPanel .choices small{font-size:13px}
+ }
+`;
+const metaSwitch=$('stripMetadata');
+const metaHint=$('metaHint').textContent;
+const logoModes=['lossless','compact','metadataOnly'];
+function updateLogoOptions(){
+ const current=metadataOnly?'metadataOnly':compact?'compact':'lossless';
+ for(const id of logoModes)pressed($(id),id===current);
+ metaSwitch.setAttribute('aria-checked',String(metadataOnly||stripMetadata));
+ metaSwitch.disabled=metadataOnly;
+ $('metaHint').textContent=metadataOnly?'Included in Metadata only. Color and orientation details are kept for display.':metaHint;
+ renderList();
+}
+for(const id of logoModes)$(id).onclick=()=>{
+ compact=id==='compact';
+ metadataOnly=id==='metadataOnly';
+ updateLogoOptions();
+};
+metaSwitch.onclick=()=>{stripMetadata=!stripMetadata;updateLogoOptions()};
+const guideText=$('guide').querySelectorAll('p');
+guideText[2].textContent+=' Watermarked videos are automatically cleaned of common personal metadata.';
+guideText[4].textContent='Open Compress logo. Lossless preserves quality. Smaller file may convert your logo to WebP, MP4 or WebM. Turn on Remove metadata in either mode to strip common personal tags, even when compression saves no space. Choose Metadata only to skip compression. Technical details needed for color, orientation and playback are kept. Cleanup does not hide the original name or text visible in the logo.';
 $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
 function dropOn(el,fn){
  el.ondragover=e=>{e.preventDefault();el.classList.add('over')};
@@ -503,7 +555,7 @@ function renderList(){
  $('actions').hidden=!list.length;
  $('start').disabled=busy||!list.some(r=>!r.invalid);
  $('clear').disabled=busy;
- $('start').querySelector('span').textContent=busy?'Uploading…':mode==='video'?'Watermark videos':'Compress logos';
+ $('start').querySelector('span').textContent=busy?'Uploading…':mode==='video'?'Watermark videos':metadataOnly?'Remove metadata':stripMetadata?'Compress & clean':'Compress logos';
 }
 $('pending').onclick=e=>{
  const el=e.target.closest('button');if(!el)return;
@@ -545,7 +597,7 @@ async function startBatch(){
  const type=mode,video=type==='video',list=batch[type];
  if(video&&(!logo||loading))return toast('Please wait for your logo to load.');
  if(video&&logo.sample&&changed&&!confirm('Use the sample All Updates logo for this batch? Choose Cancel to replace it.'))return;
- const options=video?{...preset}:{compact};
+ const options=video?{...preset}:{compact,metadataOnly,stripMetadata:metadataOnly||stripMetadata};
  const file=logo?.file;
  const tasks=list.filter(r=>!r.invalid);
  if(!tasks.length)return;
@@ -589,7 +641,8 @@ function remaining(j){return Math.max(0,Math.ceil((j.expires-Date.now()-clockDel
 function summary(j){
  if(j.state==='error')return escapeText(j.error);
  if(j.state==='ready'){
-  const saving=j.kind==='compress'?(j.unchanged?'Original kept':Math.round((1-j.size/j.bytes)*100)+'% smaller')+' · ':'';
+  const percent=j.bytes?Math.round((1-j.size/j.bytes)*100):0;
+  const saving=j.kind!=='compress'?'':j.unchanged?'Original kept · ':percent>0?percent+'% smaller · ':'';
   return saving+bytes(j.size)+' · Expires in <span data-clock="'+j.id+'">'+time(remaining(j))+'</span>';
  }
  return j.state==='queued'?'Queued':'Processing · '+j.progress+'%';
