@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09080e">
+<title>All Updates Logo Studio · @pvnuo</title>
+<link rel="icon" href="brand.svg">
+<link rel="preload" href="Manrope_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="studio.js" type="module"></script>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <a class="brand" href="./"><img alt="" src="brand.svg">All Updates</a>
+  <nav aria-label="Studio tools">
+   <button id="watermark" class="selected" aria-pressed="true"><i data-icon="Layers"></i>Watermark</button>
+   <button id="compress" aria-pressed="false"><i data-icon="Shrink"></i>Compress logo</button>
+  </nav>
+  <div class="social"><a class="author" href="https://t.me/pvnuo" target="_blank" rel="noopener">@pvnuo</a>
+   <a class="channel" href="https://t.me/coolmocoupdates" target="_blank" rel="noopener" title="@coolmocoupdates" aria-label="Telegram channel @coolmocoupdates">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 3.3c.7-.3 1.3.2 1.1 1.4L19.5 21c-.1.8-.8 1.2-1.6.7l-6.1-4.5-2.9 2.6c-.4.4-.6.6-1 .6l.4-6.3 11.5-9c.5-.4-.1-.6-.7-.2L5.3 13.3l-4.9-1.6c-.9-.3-.8-1 .3-1.4Z"/></svg>
+    <span>Telegram channel</span><i data-icon="ArrowUpRight"></i>
+   </a>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="hero"><div class="art"></div><div class="intro">
+  <h1 id="headline">Logo <em>Studio</em></h1>
+  <p id="strap">Save your logo once. Watermark up to 20 videos at a time.</p>
+ </div></div>
+ <section id="editor" aria-label="Logo placement">
+  <div class="panel preview" id="preview">
+   <div class="bar">
+    <h2><i data-icon="Monitor"></i>Live preview</h2>
+    <div class="inline">
+     <label class="select ratio" title="Preview aspect ratio"><i data-icon="Scan"></i><select id="aspect" aria-label="Preview aspect ratio"><option value="1.7777777777777777">16:9</option><option selected value="0.5625">9:16</option><option value="1">1:1</option><option value=".8">4:5</option><option value="source" hidden>Source</option></select><i data-icon="ChevronDown"></i></label>
+     <button id="expand" title="Expand preview" aria-label="Expand preview"><i data-icon="Maximize"></i></button>
+    </div>
+   </div>
+   <div id="viewport" class="portrait">
+    <div id="stage">
+     <video id="film" src="reels.mp4" poster="reels.webp" muted playsinline preload="metadata" loop></video>
+     <div id="mark" tabindex="0" role="group" aria-label="Logo. Drag or use the arrow keys to position. Use the corners to resize.">
+      <canvas id="surface"></canvas><span data-handle="nw"></span><span data-handle="ne"></span><span data-handle="sw"></span><span data-handle="se"></span>
+     </div>
+    </div>
+    <div id="playback">
+     <button id="play" aria-label="Play"><i data-icon="Play"></i></button>
+     <span id="elapsed">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+     <span id="duration">0:08</span><button id="volume" aria-label="Unmute"><i data-icon="VolumeX"></i></button>
+    </div>
+   </div>
+   <div class="hint"><span><i data-icon="Move"></i>Drag to move <b>·</b> Pull corners to resize</span>
+    <button id="sample" title="Choose a local preview video"><i data-icon="Clapperboard"></i><span>Sample video</span><i data-icon="ChevronDown"></i></button>
+    <div id="previewMenu" hidden><button id="useLocal">Choose preview file</button><button id="useSample">Use sample video</button></div>
+   </div>
+  </div>
+  <div class="panel controls">
+   <div class="bar">
+    <h2><i data-icon="SlidersHorizontal"></i>Logo settings</h2>
+    <button id="reset" class="sub"><i data-icon="RotateCcw"></i>Reset</button>
+   </div>
+   <div id="logoDrop">
+    <div class="thumb"><canvas id="thumb"></canvas></div>
+    <div class="summary"><strong id="logoName">All Updates.png</strong><small id="logoMeta">Sample logo</small></div>
+    <button class="border" id="replace"><i data-icon="Upload"></i>Replace</button>
+   </div>
+   <div class="setting">
+    <label for="remove"><i data-icon="Eraser"></i>Remove background</label>
+    <button class="toggle" id="remove" role="switch" aria-checked="false" aria-label="Remove background"></button>
+   </div>
+   <div class="keyOptions" id="keyOptions" hidden>
+    <label for="color">Color to remove</label><div class="inline"><button id="pick" class="sub">Auto</button><input type="color" id="color" value="#000000" aria-label="Color to remove"></div>
+    <label for="tolerance">Tolerance</label><div class="inline"><input type="range" id="tolerance" min="1" max="60" value="10"><output id="toleranceVal">10%</output></div>
+    <small>For solid colors. Matching areas inside the logo will also disappear.</small>
+   </div>
+   <div class="setting" id="soundRow" hidden><label for="sound"><i data-icon="Volume2"></i>Logo audio</label>
+    <label class="select"><select id="sound" aria-label="Logo audio">
+     <option value="once">Play once</option><option value="repeat">Loop audio</option><option value="mute">Mute logo</option>
+    </select><i data-icon="ChevronDown"></i></label>
+   </div>
+   <div class="adjust">
+    <div class="slide"><label for="size">Size</label><input type="range" min="3" max="100" value="32" id="size"><output id="sizeVal">32%</output></div>
+    <div class="slide"><label for="opacity">Opacity</label><input type="range" min="1" max="100" value="100" id="opacity"><output id="opacityVal">100%</output></div>
+    <div class="positions">
+     <div><label id="positionTitle">Position</label><small id="positionName">Top center</small></div>
+     <div id="anchors" role="group" aria-labelledby="positionTitle"></div>
+    </div>
+   </div>
+   <button id="save" class="primary"><i data-icon="Save"></i><span>Save placement</span></button>
+  </div>
+ </section>
+ <section class="panel compressPanel" id="compressPanel" hidden>
+  <div class="bar"><h2><i data-icon="Shrink"></i>Compression mode</h2></div>
+  <div class="choices">
+   <button aria-pressed="true" id="lossless"><i data-icon="ShieldCheck"></i><span><strong>Lossless</strong><small>Preserve quality and audio. Unsupported or already optimized files stay unchanged.</small></span></button>
+   <button aria-pressed="false" id="compact"><i data-icon="Zap"></i><span><strong>Smaller file</strong><small>Re-encode for more savings. Keep sound and supported transparency. Small visual changes are possible.</small></span></button>
+  </div>
+ </section>
+ <section class="panel batch" id="batch">
+  <div class="bar">
+   <h2><i data-icon="Clapperboard" id="typeIcon"></i><span id="batchTitle">Upload videos</span><span id="count">0 / 20</span></h2>
+   <div id="exportControls" class="inline"><label for="quality">Export</label><label class="select"><i data-icon="Zap"></i><select id="quality"><option value="fast">Fast</option><option value="high">High quality</option></select><i data-icon="ChevronDown"></i></label></div>
+  </div>
+  <div id="drop">
+   <div class="orb"><i data-icon="CloudUpload"></i></div>
+   <div class="summary"><strong id="dropLabel">Drop your videos here</strong><small id="limits">MP4, MOV, WEBM, MKV or AVI · Up to 3 minutes each</small></div>
+   <button id="browse" class="border"><i data-icon="Plus"></i><span>Choose videos</span></button>
+  </div>
+  <div id="autoRow"><label><input id="auto" type="checkbox">Start automatically with saved placement</label><span><i data-icon="Timer"></i>Downloads expire after 15 minutes</span></div>
+  <div id="pending"></div>
+  <div id="actions" hidden>
+   <button id="clear" class="sub">Clear selection</button>
+   <button id="start" class="primary"><i data-icon="Layers"></i><span>Watermark videos</span></button>
+  </div>
+ </section>
+ <section id="results" class="panel" hidden>
+  <div class="bar"><h2><i data-icon="FolderOpen"></i>Files</h2><div class="inline"><button id="deleteFinished" class="sub">Clear finished</button><a class="border" id="archive"><i data-icon="FileArchive"></i>Download ZIP</a></div></div>
+  <p>Each file is deleted 15 minutes after it’s ready. Download it before the timer runs out.</p>
+  <div id="files"></div>
+ </section>
+ <footer><span>All Updates Logo Studio <b>·</b> by <a href="https://t.me/pvnuo" target="_blank" rel="noopener">@pvnuo</a></span><div class="inline"><a href="https://t.me/coolmocoupdates" target="_blank" rel="noopener">@coolmocoupdates <i data-icon="ArrowUpRight"></i></a><button id="help"><i data-icon="CircleHelp"></i>How it works</button></div></footer>
+</main>
+<dialog id="guide">
+ <div class="bar"><h2>How it works</h2><button id="close" aria-label="Close"><i data-icon="X"></i></button></div>
+ <h3>1. Choose your logo</h3><p>Replace the sample with a PNG, JPG, static WebP, GIF, MP4, MOV or WebM. A video logo loops. Choose whether to play its sound once, loop it or mute it. Leave background removal off to keep the original, or select a solid color to remove.</p>
+ <h3>2. Place it once</h3><p>Drag the logo, pull a corner or tap a position. The default preview is 9:16 for Reels. Choose a file from the sample menu to preview its actual frame. Preview ratios never crop the export. Save placement to keep the logo and settings in this browser. Reset restores the sample and clears that preset.</p>
+ <h3>3. Choose up to 20 videos</h3><p>Pick original files from your device. Each must be 3 minutes or shorter. Automatic start uses your saved settings. Otherwise preview a file, adjust and start the batch. Changes apply to future uploads only.</p>
+ <h3>4. Download your files</h3><p>Choose individual MP4 files or a ZIP of ready files. Keep this page open until uploads finish. Files expire 15 minutes after processing. Your saved logo stays in this browser until reset or site data is cleared.</p>
+ <h3>Need a smaller logo?</h3><p>Open Compress logo. Lossless preserves quality but may save little or no space. Smaller file can convert still images to WebP and videos to MP4 or WebM. The original is returned if it’s smaller.</p>
+</dialog>
+<input hidden id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.m4v,.mov,.mkv,.avi">
+<input hidden id="sourceFile" type="file" accept="video/*,.mkv,.mov,.avi,.webm,.m4v,.mp4">
+<input hidden id="batchFiles" type="file" multiple accept="video/*,.mkv,.mov,.avi,.webm,.m4v,.mp4">
+<div id="notice" role="status" hidden></div>
+</body></html>
