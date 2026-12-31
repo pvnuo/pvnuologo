@@ -9,12 +9,12 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const pickFile=id=>{$(id).value='';$(id).click()};
 const setIcon=(id,name)=>$(id).innerHTML=icon(name);
 const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
-const ratioWide=16/9, reels=9/16;
+const reels=9/16;
 const defaults=()=>({x:.5,y:.12,size:32,opacity:100,key:false,color:'#000000',tolerance:10,sound:'once',quality:'fast'});
 const videoTypes=/\.(mp4|m4v|mov|webm|mkv|avi)$/i;
 const imageTypes=/\.(png|jpe?g|gif|webp)$/i;
 let preset=defaults(),logo,changed=true,noticeTimer,aspect=reels,localVideo,loading=false;
-let mode='video',compact=false,busy=false,serverJobs=[],clockDelta=0,previewRatio=ratioWide;
+let mode='video',compact=false,busy=false,serverJobs=[],clockDelta=0,previewRatio=null;
 let maxVideo=512*1048576,maxLogo=100*1048576,remote,requestId=0;
 const batch={video:[],compress:[]};
 const film=$('film'),surface=$('surface'),ctx=surface.getContext('2d',{willReadFrequently:true});
@@ -74,7 +74,7 @@ $('reset').onclick=async()=>{
  if(loading)return;
  if((!logo?.sample||!changed)&&!confirm('Clear your saved settings and restore the sample logo?'))return;
  try{await storage('delete')}catch{toast('Your previous preset could not be removed.')}
- preset=defaults();$('auto').checked=false;
+ preset=defaults();$('auto').checked=false;ratioPicker.value=String(reels);applyPreviewRatio();
  await loadLogo(null);sync();dirty();
 };
 const points=[];
@@ -222,53 +222,179 @@ async function loadLogo(file,restore=false){
 }
 $('replace').onclick=()=>pickFile('logoFile');
 $('logoFile').onchange=e=>{if(e.target.files[0])loadLogo(e.target.files[0])};
+// The ratio belongs to the preview. Loading a file must never lock it to Source.
+const ratioPicker = $('aspect');
+const sourceOption = ratioPicker.querySelector('option[value="source"]');
+const previewHint = $('sample').closest('.hint');
+const pickVideo = $('useLocal');
+const useSample = $('useSample');
+const fileDetails = document.createElement('div');
+const addPreview = document.createElement('button');
+let previewFile = null;
+
+const design = document.createElement('style');
+design.textContent = `
+  #preview .ratio {height:40px; border-color:#514067}
+  #aspect {cursor:pointer; min-width:96px; touch-action:manipulation; color:#eee4ff}
+  #preview .ratio:focus-within {border-color:#bd93ff; box-shadow:0 0 0 3px #a678ff26}
+  #preview .hint {min-height:0; flex:none; gap:10px; padding:12px 0; flex-wrap:wrap}
+  #preview .hint>span {flex:1; white-space:nowrap}
+  #preview .video-actions {display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0}
+  #preview .video-actions button {height:44px; font-size:13px; min-height:44px; padding:0 15px; touch-action:manipulation}
+  #preview .video-actions svg {width:17px; height:17px; flex:none}
+  #preview #useSample {color:#d1c5e8; padding:0 4px; font-size:12px}
+  #preview .file-details {flex:none; font-size:12px; color:#bbb4cc; line-height:1.4; padding:0 0 13px; overflow-wrap:anywhere}
+  #preview .file-details strong {font-size:13px; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-bottom:3px}
+  #preview .file-details button {text-decoration:underline; color:#cfb1ff; font-size:inherit; padding:0 2px}
+  #preview.has-file .hint>span {display:none}
+  #preview.has-file .video-actions {width:100%}
+  #preview.has-file #useSample {margin-right:auto}
+  #preview #viewport.square {aspect-ratio:1/1; max-height:510px}
+  #batch #browse {background:linear-gradient(165deg,#a46aff,#7934e6); border:1px solid #b48aff; color:white; min-height:46px; border-radius:12px; box-shadow:inset 0 1px 1px #ffffff42, 0 4px 14px #7e3cf12c}
+  #batch #browse:hover {filter:brightness(1.1)}
+  @media(max-width:680px){
+    #preview .video-actions button {padding:0 12px}
+    #preview .video-actions {gap:6px}
+    #preview.has-file .video-actions {display:grid; grid-template-columns:1fr 1fr}
+    #preview.has-file #useSample {grid-column:1/-1; grid-row:2; justify-self:center; margin:0; height:32px; min-height:32px}
+    #preview.has-file .video-actions button:not(#useSample) {padding:0 6px; font-size:12px; gap:5px}
+    #preview .ratio {height:42px}
+    #batch #browse {width:100%}
+    #preview.large .file-details {display:none}
+  }
+  @media(max-width:375px){
+    #preview .ratio svg:first-child {display:none}
+    #preview #aspect {padding-left:9px; min-width:76px}
+    #preview .bar .inline {gap:4px}
+    #preview.has-file .video-actions button:not(#useSample) svg {display:none}
+  }
+`;
+document.head.append(design);
+const actions = document.createElement('div');
+actions.className = 'video-actions';
+pickVideo.className = 'primary';
+pickVideo.title = 'Choose a video from your phone or computer for a local preview';
+useSample.innerHTML = icon('RotateCcw') + 'Use sample';
+addPreview.className = 'border';
+addPreview.innerHTML = icon('Plus') + 'Add to batch';
+actions.append(useSample, pickVideo, addPreview);
+$('previewMenu').remove();
+$('sample').replaceWith(actions);
+fileDetails.className = 'file-details';
+fileDetails.setAttribute('aria-live','polite');
+previewHint.after(fileDetails);
+$('browse').innerHTML = icon('CloudUpload') + '<span>Choose videos</span>';
+const helpParagraph = $('guide').querySelectorAll('p')[1];
+if (helpParagraph) helpParagraph.textContent = 'Tap Upload video to preview your own clip on this device. The preview starts at 9:16. Change the ratio anytime, or choose Source to see the original frame. Exports keep the original frame. Drag the logo, pull a corner or tap a position. Save placement keeps your logo and settings in this browser. Use Add to batch to export your preview clip.';
+
+function updatePreviewInfo(){
+  $('preview').classList.toggle('has-file', !!previewFile);
+  fileDetails.hidden = useSample.hidden = addPreview.hidden = !previewFile;
+  pickVideo.innerHTML = icon('Upload') + (previewFile ? 'Change video' : 'Upload video');
+  fileDetails.replaceChildren();
+  if (!previewFile) return;
+  const filename = document.createElement('strong');
+  filename.textContent = previewFile.name;
+  filename.title = previewFile.name;
+  fileDetails.append(filename);
+  if (!previewRatio) return;
+  fileDetails.append(film.videoWidth + ' × ' + film.videoHeight);
+  if (Math.abs(aspect - previewRatio) > .002) {
+    const original = document.createElement('button');
+    original.type = 'button';
+    original.textContent = 'View original';
+    original.onclick = () => {ratioPicker.value = 'source'; applyPreviewRatio()};
+    fileDetails.append(' · Preview cropped. Export keeps the full frame. ',original);
+  } else {
+    fileDetails.append(' · Full frame');
+  }
+}
 function setAspect(n){
- aspect=n;stage.style.setProperty('--aspect',n);
- $('viewport').classList.toggle('portrait',n<1);
- position();
+  if (!Number.isFinite(n) || n <= 0) return;
+  aspect = n;
+  stage.style.setProperty('--aspect',String(n));
+  $('viewport').classList.toggle('portrait',n<1);
+  $('viewport').classList.toggle('square',n===1);
+  position();
 }
+function applyPreviewRatio(){
+  const n = ratioPicker.value === 'source' ? (previewRatio || reels) : Number(ratioPicker.value);
+  // Switching the preview shape must not replace or seek a user's video.
+  if (!localVideo) {
+    const portrait = n < 1;
+    const src = portrait ? 'reels.mp4' : 'sample.mp4';
+    if (film.getAttribute('src') !== src) {
+      film.pause();
+      film.poster = portrait ? 'reels.webp' : 'coast.webp';
+      film.src = src;
+    }
+  }
+  setAspect(n);
+  updatePreviewInfo();
+}
+ratioPicker.disabled = false;
+ratioPicker.value = String(reels);
+sourceOption.hidden = sourceOption.disabled = true;
+ratioPicker.addEventListener('change',applyPreviewRatio);
 window.addEventListener('resize',()=>setAspect(aspect));
-$('aspect').onchange=()=>{
- if(localVideo)return;
- const n=Number($('aspect').value);
- const portrait=n<1;
- const src=portrait?'reels.mp4':'sample.mp4';
- if(film.getAttribute('src')!==src){
-  film.pause();film.poster=portrait?'reels.webp':'coast.webp';film.src=src;
- }
- setAspect(n);
+pickVideo.onclick = () => pickFile('sourceFile');
+useSample.onclick = () => choosePreview();
+$('sourceFile').onchange = e => {
+  const file = e.target.files[0];
+  if (file) choosePreview(file);
+  e.target.value = '';
 };
-function closeMenu(){$('previewMenu').hidden=true}
-$('sample').onclick=e=>{e.stopPropagation();$('previewMenu').hidden=!$('previewMenu').hidden};
-document.addEventListener('click',closeMenu);
-$('useLocal').onclick=()=>pickFile('sourceFile');
-$('useSample').onclick=()=>choosePreview();
-$('sourceFile').onchange=e=>{if(e.target.files[0])choosePreview(e.target.files[0])};
+addPreview.onclick = () => {
+  if (!previewFile || mode !== 'video') return;
+  if (busy) return toast('Please wait for the current uploads to finish.');
+  if (!batch.video.some(item=>item.file===previewFile)) addFiles([previewFile]);
+  if ($('preview').classList.contains('large')) expand();
+  $('batch').scrollIntoView({behavior:'smooth', block:'start'});
+};
 function choosePreview(file){
- film.pause();
- if(localVideo)URL.revokeObjectURL(localVideo);
- localVideo=file?URL.createObjectURL(file):null;
- film.poster=file?'':'reels.webp';film.src=localVideo||'reels.mp4';
- $('sample').querySelector('span').textContent=file?.name||'Sample video';
- $('aspect').lastElementChild.hidden=!file;
- $('aspect').value=file?'source':String(reels);
- $('aspect').disabled=!!file;
- if(!file)setAspect(reels);
+  if (file && (!file.size || !(videoTypes.test(file.name) || file.type.startsWith('video/')))) {
+    toast('Choose a playable video file.');
+    return;
+  }
+  film.pause();
+  const previous = localVideo;
+  previewFile = file || null;
+  previewRatio = null;
+  localVideo = file ? URL.createObjectURL(file) : null;
+  if (!file || ratioPicker.value === 'source') ratioPicker.value = String(reels);
+  sourceOption.disabled = sourceOption.hidden = !file;
+  film.preload = file ? 'auto' : 'metadata';
+  if (file) film.removeAttribute('poster');
+  else film.poster = 'reels.webp';
+  film.src = localVideo || 'reels.mp4';
+  if (previous) URL.revokeObjectURL(previous);
+  $('elapsed').textContent = '0:00';
+  $('duration').textContent = '0:00';
+  range('seek',0);
+  applyPreviewRatio();
 }
-film.onerror=()=>{
- if(localVideo){choosePreview();toast('This browser cannot preview that codec. You can still upload the original for export.')}
+film.onerror = () => {
+  if (localVideo && film.error) {
+    choosePreview();
+    toast('This browser cannot preview that codec. You can still upload the original for export.');
+  }
 };
-film.onloadedmetadata=()=>{
- previewRatio=film.videoWidth/film.videoHeight||ratioWide;
- if(localVideo){
-  setAspect(previewRatio);
-  const match=Array.from($('aspect').options).find(o=>Math.abs(Number(o.value)-previewRatio)<0.003);
-  $('aspect').lastElementChild.textContent=match?.textContent||'Source';
-  $('aspect').parentNode.title=film.videoWidth+' × '+film.videoHeight+' · Original frame';
- }else $('aspect').parentNode.title='Preview aspect ratio';
- $('duration').textContent=time(film.duration||0);
- range('seek',0);
+film.onloadedmetadata = () => {
+  if (localVideo && film.currentSrc !== localVideo) return;
+  if (localVideo && film.videoWidth && film.videoHeight) {
+    previewRatio = film.videoWidth / film.videoHeight;
+    // Metadata can arrive after a tap. Only follow it for an explicit Source choice.
+    if (ratioPicker.value === 'source') setAspect(previewRatio);
+    updatePreviewInfo();
+    // Ask mobile browsers to paint a frame even before the user taps Play.
+    if (film.paused && !film.currentTime && film.duration > .1) {
+      try {film.currentTime = .01} catch {}
+    }
+  }
+  $('duration').textContent = time(Number.isFinite(film.duration) ? film.duration : 0);
+  range('seek',0);
 };
+updatePreviewInfo();
 function syncAudio(){
  if(logo?.video){
   logo.media.muted=film.muted||preset.sound==='mute'||(preset.sound==='once'&&film.currentTime>=logo.media.duration);
@@ -306,7 +432,7 @@ function expand(){
  setIcon('expand',large?'Minimize':'Maximize');$('expand').setAttribute('aria-label',large?'Close full preview':'Expand preview');
 }
 $('expand').onclick=expand;
-window.onkeydown=e=>{if(e.key==='Escape'){closeMenu();if($('preview').classList.contains('large'))expand()}};
+window.onkeydown=e=>{if(e.key==='Escape'){if($('preview').classList.contains('large'))expand()}};
 let lastDraw=0;
 function tick(now){
  if(logo?.animated&&!document.hidden&&now-lastDraw>40&&mode==='video'){draw();lastDraw=now}
@@ -364,7 +490,7 @@ function addFiles(items){
  renderList();
  const valid=items.find(f=>list.some(r=>r.file===f&&!r.invalid));
  if(!valid)return;
- if(mode==='video'&&first)choosePreview(valid);
+ if(mode==='video'&&first&&valid!==previewFile)choosePreview(valid);
  if(mode==='video'&&!changed&&$('auto').checked)startBatch();
 }
 function renderList(){
